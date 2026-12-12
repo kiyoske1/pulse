@@ -7,6 +7,8 @@ import { Modal } from '../components/Modal'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { hues, pros, serviceCats, type Pro } from '../data/demo'
 import { useApp } from '../lib/app'
+import { useAuth } from '../lib/auth'
+import { supabase } from '../lib/supabase'
 import { item, list, press, spring } from '../lib/motion'
 
 type Cat = (typeof serviceCats)[number]['id']
@@ -85,9 +87,48 @@ export function Services() {
 }
 
 function ProSheet({ pro, onClose }: { pro: Pro | null; onClose: () => void }) {
-  const { toast, favorites, toggleFav } = useApp()
+  const { toast, favorites, toggleFav, go } = useApp()
+  const { session, profile } = useAuth()
   const [slot, setSlot] = useState(slots[0])
   const [busy, setBusy] = useState(false)
+  const [address, setAddress] = useState('')
+  const [phone, setPhone] = useState('')
+  const [comment, setComment] = useState('')
+  const field = 'w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[16px] outline-none placeholder:text-white/35 focus:border-violet/60'
+
+  const submit = async () => {
+    if (!pro) return
+    if (!supabase) {
+      setBusy(true)
+      setTimeout(() => {
+        setBusy(false)
+        toast(`Мастер записан: ${slot.toLowerCase()} (демо)`)
+        onClose()
+      }, 900)
+      return
+    }
+    if (!session) {
+      toast('Войдите в профиле, чтобы отправить заявку', 'info')
+      onClose()
+      go('profile')
+      return
+    }
+    if (!address.trim()) return toast('Укажите адрес', 'info')
+    setBusy(true)
+    const { error } = await supabase.from('service_requests').insert({
+      pro_id: pro.id,
+      pro_name: pro.name,
+      slot,
+      address: address.trim(),
+      phone: (phone || profile?.phone || '').trim() || null,
+      comment: comment.trim() || null,
+    })
+    setBusy(false)
+    if (error) return toast(`Не отправилось: ${error.message}`, 'info')
+    toast('Заявка отправлена, статус в профиле')
+    setComment('')
+    onClose()
+  }
   return (
     <Modal open={!!pro} onClose={onClose} title="Мастер">
       {pro && (
@@ -131,6 +172,13 @@ function ProSheet({ pro, onClose }: { pro: Pro | null; onClose: () => void }) {
               </motion.button>
             ))}
           </div>
+          {supabase && session && (
+            <div className="mt-5 space-y-2.5">
+              <input className={field} placeholder="Адрес" value={address} onChange={(e) => setAddress(e.target.value)} aria-label="Адрес" />
+              <input className={field} placeholder={profile?.phone || 'Телефон для связи'} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Телефон" />
+              <input className={field} placeholder="Что случилось? (необязательно)" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Комментарий" />
+            </div>
+          )}
           <div className="mt-5 flex gap-2">
             <AnimatedButton variant="ghost" onClick={() => toggleFav(pro.id)} aria-label="Избранное">
               {favorites.includes(pro.id) ? 'В избранном' : 'Сохранить'}
@@ -138,14 +186,7 @@ function ProSheet({ pro, onClose }: { pro: Pro | null; onClose: () => void }) {
             <AnimatedButton
               full
               loading={busy}
-              onClick={() => {
-                setBusy(true)
-                setTimeout(() => {
-                  setBusy(false)
-                  toast(`Мастер записан: ${slot.toLowerCase()}`)
-                  onClose()
-                }, 1000)
-              }}
+              onClick={submit}
               icon={<Brush className="size-5" />}
             >
               Вызвать · {pro.price}

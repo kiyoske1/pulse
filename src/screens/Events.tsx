@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { CalendarDays, Clock, MapPin, Minus, Plus, Ticket, Users } from 'lucide-react'
+import { CalendarDays, Clock, ExternalLink, Heart, MapPin, Minus, Plus, Ticket, Users } from 'lucide-react'
 import { useState } from 'react'
 import { AnimatedButton } from '../components/AnimatedButton'
 import { Artwork } from '../components/Artwork'
@@ -7,7 +7,9 @@ import { Chips } from '../components/Chips'
 import { EventCard } from '../components/EventCard'
 import { Modal } from '../components/Modal'
 import { ScreenHeader } from '../components/ScreenHeader'
-import { events, type CityEvent } from '../data/demo'
+import { type CityEvent } from '../data/demo'
+import { useEvents } from '../lib/events'
+import { Skeleton } from '../components/Skeleton'
 import { money, useApp } from '../lib/app'
 import { list } from '../lib/motion'
 
@@ -22,25 +24,31 @@ const whenChips: { id: When; label: string }[] = [
 export function Events() {
   const [when, setWhen] = useState<When>('all')
   const [open, setOpen] = useState<CityEvent | null>(null)
+  const { events, demo, loading } = useEvents()
   const shown = events.filter((e) => when === 'all' || e.when === when)
   return (
     <div className="pb-16">
-      <ScreenHeader title="Афиша" sub="Примеры событий: живая афиша появится, когда подключим базу" />
+      <ScreenHeader title="Афиша" sub={demo ? 'Примеры событий: добавьте настоящие в админке' : 'Что происходит в Тирасполе'} />
       <div className="px-5">
         <Chips id="events" items={whenChips} value={when} onChange={setWhen} />
-        <motion.div key={when} variants={list} initial="hidden" animate="show" className="mt-5 space-y-4">
-          {shown.map((e) => (
-            <EventCard key={e.id} event={e} onOpen={() => setOpen(e)} />
-          ))}
-        </motion.div>
+        {loading ? (
+          <div className="mt-5 space-y-4">{[0, 1].map((i) => <Skeleton key={i} className="h-[300px] rounded-[32px]" />)}</div>
+        ) : (
+          <motion.div key={when} variants={list} initial="hidden" animate="show" className="mt-5 space-y-4">
+            {shown.map((e) => (
+              <EventCard key={e.id} event={e} onOpen={() => setOpen(e)} />
+            ))}
+            {!shown.length && <p className="py-12 text-center text-[14px] text-white/45">На эти даты событий пока нет.</p>}
+          </motion.div>
+        )}
       </div>
-      <EventSheet event={open} onClose={() => setOpen(null)} />
+      <EventSheet event={open} demo={demo} onClose={() => setOpen(null)} />
     </div>
   )
 }
 
-function EventSheet({ event: e, onClose }: { event: CityEvent | null; onClose: () => void }) {
-  const { toast, spend } = useApp()
+function EventSheet({ event: e, onClose, demo }: { event: CityEvent | null; onClose: () => void; demo: boolean }) {
+  const { toast, spend, favorites, toggleFav } = useApp()
   const [n, setN] = useState(1)
   const [busy, setBusy] = useState(false)
   const unit = e ? Number(e.price.match(/\d+/)?.[0] ?? 0) : 0
@@ -50,7 +58,7 @@ function EventSheet({ event: e, onClose }: { event: CityEvent | null; onClose: (
       {e && (
         <div className="pb-4">
           <div className="relative -mx-6 -mt-2 h-48 overflow-hidden">
-            <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />
+            {e.image ? <img src={e.image} alt="" className="absolute inset-0 size-full object-cover" /> : <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />}
             <div className="absolute inset-0 bg-gradient-to-t from-[#141623] to-transparent" />
           </div>
           <span className="relative -mt-4 inline-block rounded-full bg-lime px-2.5 py-1 text-[11px] font-extrabold text-ink">{e.cat}</span>
@@ -60,15 +68,15 @@ function EventSheet({ event: e, onClose }: { event: CityEvent | null; onClose: (
             {[
               { i: CalendarDays, t: `${e.day}, ${e.date}` },
               { i: Clock, t: e.time },
-              { i: MapPin, t: e.place },
-              { i: Users, t: `${e.going} идут` },
+              { i: MapPin, t: e.address ? `${e.place}, ${e.address}` : e.place },
+              { i: Users, t: e.going !== undefined ? `${e.going} идут` : e.price },
             ].map(({ i: I, t }) => (
               <span key={t} className="flex items-center gap-2 rounded-2xl bg-white/[0.05] px-3 py-3 font-semibold">
                 <I className="size-4 shrink-0 text-violet-soft" />{t}
               </span>
             ))}
           </div>
-          {!free && (
+          {demo && !free && (
             <div className="mt-4 flex items-center justify-between rounded-[22px] border border-white/[0.08] px-4 py-3">
               <span className="text-[14px] font-semibold">Билеты</span>
               <div className="flex items-center gap-3">
@@ -78,7 +86,21 @@ function EventSheet({ event: e, onClose }: { event: CityEvent | null; onClose: (
               </div>
             </div>
           )}
-          <AnimatedButton
+          {!demo && (
+            <div className="mt-5 flex gap-2">
+              <AnimatedButton variant="ghost" onClick={() => toggleFav(e.id)} icon={<Heart className={`size-5 ${favorites.includes(e.id) ? 'fill-lime text-lime' : ''}`} />}>
+                {favorites.includes(e.id) ? 'Пойду' : 'Я пойду'}
+              </AnimatedButton>
+              {e.link ? (
+                <a href={e.link} target="_blank" rel="noreferrer" className="flex h-14 flex-1 items-center justify-center gap-2 rounded-[20px] bg-lime text-[15px] font-bold text-ink">
+                  <ExternalLink className="size-5" /> Билеты и подробности
+                </a>
+              ) : (
+                <span className="flex h-14 flex-1 items-center justify-center rounded-[20px] bg-white/[0.05] px-3 text-center text-[13px] font-semibold text-white/60">{e.price}</span>
+              )}
+            </div>
+          )}
+          {demo && <AnimatedButton
             full
             className="mt-5"
             loading={busy}
@@ -95,7 +117,7 @@ function EventSheet({ event: e, onClose }: { event: CityEvent | null; onClose: (
             }}
           >
             {free ? 'Я пойду' : `Купить · ${money(unit * n)}`}
-          </AnimatedButton>
+          </AnimatedButton>}
         </div>
       )}
     </Modal>

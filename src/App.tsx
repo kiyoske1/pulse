@@ -5,6 +5,8 @@ import { BottomNavigation } from './components/BottomNavigation'
 import { PulseMark } from './components/PulseMark'
 import { Toasts } from './components/Toast'
 import { AppProvider, isTab, useApp, type Screen } from './lib/app'
+import { AuthProvider } from './lib/auth'
+import { Admin } from './screens/Admin'
 import { CartBar, Delivery } from './screens/Delivery'
 import { Events } from './screens/Events'
 import { Home } from './screens/Home'
@@ -24,6 +26,7 @@ const screens: Record<Screen, () => ReactNode> = {
   delivery: Delivery,
   events: Events,
   services: Services,
+  admin: Admin,
 }
 
 // Pushed screens slide like an iOS navigation stack; tab switches cross-fade with depth.
@@ -113,9 +116,11 @@ function Shell() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AppProvider>
-        <Shell />
-      </AppProvider>
+      <AuthProvider>
+        <AppProvider>
+          <Shell />
+        </AppProvider>
+      </AuthProvider>
     </MotionConfig>
   )
 }

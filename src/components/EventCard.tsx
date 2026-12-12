@@ -22,7 +22,7 @@ export function EventCard({ event: e, onOpen, variant = 'hero' }: Props) {
         className="glass relative w-[232px] shrink-0 snap-start overflow-hidden rounded-[26px] text-left"
       >
         <div className="relative h-[120px]">
-          <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />
+          {e.image ? <img src={e.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /> : <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />}
           <span className="absolute top-3 left-3 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-bold backdrop-blur-md">
             {e.time}
           </span>
@@ -49,7 +49,7 @@ export function EventCard({ event: e, onOpen, variant = 'hero' }: Props) {
       onKeyDown={(k) => k.key === 'Enter' && onOpen()}
       className="relative h-[300px] cursor-pointer overflow-hidden rounded-[32px] border border-white/10"
     >
-      <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />
+      {e.image ? <img src={e.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /> : <Artwork hue={e.hue} seed={e.id} className="absolute inset-0 size-full" />}
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
       <div className="absolute top-4 right-4 left-4 flex items-start justify-between">
         <div className="glass rounded-[18px] px-3 py-2 text-center">
@@ -76,7 +76,7 @@ export function EventCard({ event: e, onOpen, variant = 'hero' }: Props) {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/65">
           <span className="flex items-center gap-1.5"><CalendarDays className="size-4" />{e.day}, {e.time}</span>
           <span className="flex items-center gap-1.5"><MapPin className="size-4" />{e.place}</span>
-          <span className="flex items-center gap-1.5"><Users className="size-4" />{e.going}</span>
+          {e.going !== undefined && <span className="flex items-center gap-1.5"><Users className="size-4" />{e.going}</span>}
         </div>
       </div>
     </motion.div>

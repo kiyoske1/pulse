@@ -26,7 +26,10 @@ import { PulseMark } from '../components/PulseMark'
 import { SearchBar } from '../components/SearchBar'
 import { ServiceTile } from '../components/ServiceTile'
 import { Skeleton } from '../components/Skeleton'
-import { events, hues, offers, pros, user, venues } from '../data/demo'
+import { hues, offers, pros, user, venues } from '../data/demo'
+import { useEvents } from '../lib/events'
+import { useAuth } from '../lib/auth'
+import { hasBackend } from '../lib/supabase'
 import { fetchWeather, useLive } from '../lib/live'
 import { useApp } from '../lib/app'
 import { item, list, press, spring } from '../lib/motion'
@@ -44,6 +47,8 @@ const greeting = () => {
 export function Home() {
   const { go, openSheet, unread, cartCount, toast, setMapMode } = useApp()
   const [loading, setLoading] = useState(firstLoad)
+  const { profile, session } = useAuth()
+  const firstName = session ? (profile?.name ?? '').split(' ')[0] : hasBackend ? '' : user.first
   const weather = useLive('weather-v1', fetchWeather, 20 * 60 * 1000)
   const w = weather.data
 
@@ -67,7 +72,9 @@ export function Home() {
     { icon: Grid2x2, label: 'Ещё', hue: 'sky' as const, on: () => openSheet('more') },
   ]
 
-  const today = events.filter((e) => e.when !== 'week')
+  const { events } = useEvents()
+  const today = events.filter((e) => e.when !== 'week').slice(0, 6)
+  const rail = today.length ? today : events.slice(0, 6)
 
   return (
     <motion.div variants={list} initial="hidden" animate="show" className="px-5 pb-36">
@@ -90,14 +97,14 @@ export function Home() {
             {unread > 0 && <span className="absolute top-2.5 right-3 size-2 rounded-full bg-lime shadow-[0_0_10px_#B7FF72]" />}
           </motion.button>
           <motion.button whileTap={press} onClick={() => go('profile')} aria-label="Профиль">
-            <Avatar initials={user.initials} ring />
+            <Avatar initials={(session ? profile?.name || session.user.email || 'P' : hasBackend ? 'P' : user.initials).slice(0, 2).toUpperCase()} ring />
           </motion.button>
         </div>
       </motion.header>
 
       {/* Greeting + search */}
       <motion.div variants={item} className="mt-7">
-        <p className="text-[15px] font-semibold text-white/50">{greeting()}, {user.first}</p>
+        <p className="text-[15px] font-semibold text-white/50">{greeting()}{firstName ? `, ${firstName}` : ''}</p>
         <h1 className="mt-1 text-[32px] leading-[1.08] font-extrabold tracking-[-0.03em]">
           Весь город <span className="text-gradient">в одном касании</span>
         </h1>
@@ -121,6 +128,8 @@ export function Home() {
               <p className="text-[12px] font-bold text-white/50">Тирасполь, сейчас</p>
               {w ? (
                 <p className="font-display mt-1 text-[38px] leading-none font-medium">{w.temp > 0 ? '+' : ''}{w.temp}°</p>
+              ) : weather.error ? (
+                <p className="font-display mt-1 text-[38px] leading-none font-medium text-white/30">—</p>
               ) : (
                 <Skeleton className="mt-1 h-[38px] w-16 rounded-xl" />
               )}
@@ -161,7 +170,7 @@ export function Home() {
                 <Skeleton className="mt-2 h-3 w-1/2" />
               </div>
             ))
-          : today.map((e) => <EventCard key={e.id} event={e} variant="compact" onOpen={() => go('events')} />)}
+          : rail.map((e) => <EventCard key={e.id} event={e} variant="compact" onOpen={() => go('events')} />)}
       </div>
 
       {/* Popular */}

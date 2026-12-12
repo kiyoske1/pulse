@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { notices as seedNotices, venues, type Notice } from '../data/demo'
+import { useAuth } from './auth'
+import { supabase } from './supabase'
 
 export type Tab = 'home' | 'map' | 'notifications' | 'profile'
-export type Screen = Tab | 'taxi' | 'delivery' | 'events' | 'services'
+export type Screen = Tab | 'taxi' | 'delivery' | 'events' | 'services' | 'admin'
 export type Sheet = null | 'pulse' | 'more' | 'payments' | 'cart' | 'search'
 export type ToastKind = 'success' | 'info'
 export type ToastItem = { id: number; text: string; kind: ToastKind }
@@ -58,6 +60,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [mapMode, setMapMode] = useState<'places' | 'transit'>('places')
 
   const screen = history[history.length - 1]
+  const { session } = useAuth()
+  const uid = session?.user.id
+
+  // Signed in: favourites live in the database
+  useEffect(() => {
+    if (!supabase || !uid) return
+    supabase
+      .from('favorites')
+      .select('item_id')
+      .then(({ data }) => data && setFavorites(data.map((r) => r.item_id as string)))
+  }, [uid])
+
+  const toggleFav = useCallback(
+    (id: string) => {
+      const on = favorites.includes(id)
+      setFavorites((f) => (on ? f.filter((x) => x !== id) : [...f, id]))
+      if (supabase && uid) {
+        const q = on ? supabase.from('favorites').delete().eq('item_id', id) : supabase.from('favorites').insert({ item_id: id })
+        q.then(({ error }) => error && console.warn('favorites', error.message))
+      }
+    },
+    [favorites, uid],
+  )
 
   const go = useCallback((s: Screen) => {
     setSheet(null)
@@ -118,12 +143,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       readAll: () => setNotices((n) => n.map((x) => ({ ...x, unread: false }))),
       readOne: (id) => setNotices((n) => n.map((x) => (x.id === id ? { ...x, unread: false } : x))),
       favorites,
-      toggleFav: (id) => setFavorites((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id])),
+      toggleFav,
       balance,
       spend: (sum) => setBalance((b) => Math.max(0, b - sum)),
       topUp: (sum) => setBalance((b) => b + sum),
     }
-  }, [screen, direction, go, mapMode, back, sheet, toasts, toast, cart, cartBump, setQty, notices, favorites, balance])
+  }, [screen, direction, go, mapMode, back, sheet, toasts, toast, cart, cartBump, setQty, notices, favorites, toggleFav, balance])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

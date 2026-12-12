@@ -7,12 +7,19 @@ import { GlassCard } from '../components/GlassCard'
 import { Modal } from '../components/Modal'
 import { events, orders, pros, user, venues } from '../data/demo'
 import { money, useApp } from '../lib/app'
+import { useAuth } from '../lib/auth'
+import { hasBackend } from '../lib/supabase'
+import { AdminEntry, MyRequests, SignInCard } from './Account'
 import { item, list, press } from '../lib/motion'
 
 const orderIcon = { taxi: Car, delivery: ShoppingBag, service: Wrench, event: CalendarDays }
 
 export function Profile() {
   const { balance, topUp, toast, favorites, openSheet, go } = useApp()
+  const { session, profile, email, signOut } = useAuth()
+  const signedIn = !!session
+  const displayName = signedIn ? profile?.name || email || 'Гость' : hasBackend ? 'Гость' : user.name
+  const initials = displayName.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'P'
   const [topOpen, setTopOpen] = useState(false)
   const [amount, setAmount] = useState(200)
   const [settings, setSettings] = useState({ push: true, dark: true, faceid: false })
@@ -28,19 +35,22 @@ export function Profile() {
       <motion.div variants={item} className="flex flex-col items-center pt-4 text-center">
         <div className="relative">
           <motion.span className="absolute -inset-3 rounded-full bg-violet/40 blur-2xl" animate={{ opacity: [0.5, 0.9, 0.5] }} transition={{ duration: 4, repeat: Infinity }} />
-          <Avatar initials={user.initials} size={92} ring />
+          <Avatar initials={initials} size={92} ring />
         </div>
-        <h1 className="mt-4 text-[26px] font-extrabold tracking-[-0.02em]">{user.name}</h1>
-        <p className="text-[14px] text-white/50">{user.phone}</p>
-        <span className="mt-2 flex items-center gap-1.5 rounded-full bg-lime/12 px-3 py-1 text-[12px] font-bold text-lime">
+        <h1 className="mt-4 text-[26px] font-extrabold tracking-[-0.02em]">{displayName}</h1>
+        <p className="text-[14px] text-white/50">{signedIn ? email : hasBackend ? 'Вы не вошли' : `${user.phone} · демо-профиль`}</p>
+        {(signedIn || !hasBackend) && <span className="mt-2 flex items-center gap-1.5 rounded-full bg-lime/12 px-3 py-1 text-[12px] font-bold text-lime">
           <Sparkles className="size-3.5" /> {user.level}
-        </span>
+        </span>}
       </motion.div>
+
+      {hasBackend && !signedIn && <SignInCard />}
+      <AdminEntry />
 
       {/* Balance */}
       <motion.div variants={item} className="relative mt-6 overflow-hidden rounded-[32px] border border-white/10 p-5" style={{ background: 'linear-gradient(135deg, #5a2fd6 0%, #2a1470 45%, #10121b 100%)' }}>
         <motion.span className="absolute -top-20 -right-16 size-56 rounded-full bg-lime/25 blur-3xl" animate={{ x: [0, -20, 0], y: [0, 14, 0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} />
-        <p className="relative text-[13px] font-bold text-white/60">Баланс PULSE</p>
+        <p className="relative text-[13px] font-bold text-white/60">Баланс PULSE · демо</p>
         <p className="relative mt-1 font-display text-[34px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={balance} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="inline-block">
@@ -59,8 +69,10 @@ export function Profile() {
         </div>
       </motion.div>
 
+      {signedIn && <MyRequests />}
+
       {/* Orders */}
-      <motion.h2 variants={item} className="mt-8 mb-3 text-[20px] font-extrabold">История заказов</motion.h2>
+      <motion.h2 variants={item} className="mt-8 mb-3 text-[20px] font-extrabold">История заказов · демо</motion.h2>
       <GlassCard stagger className="divide-y divide-white/[0.06]">
         {orders.map((o) => {
           const I = orderIcon[o.kind]
@@ -112,7 +124,7 @@ export function Profile() {
           <span className="text-[13px] text-white/45">Русский</span>
           <ChevronRight className="size-4 text-white/35" />
         </button>
-        <button onClick={() => toast('Выход отключён в демо', 'info')} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[#ff8a9e]">
+        <button onClick={() => (signedIn ? signOut().then(() => toast('Вы вышли из аккаунта', 'info')) : toast(hasBackend ? 'Вы не вошли' : 'Выход отключён в демо', 'info'))} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[#ff8a9e]">
           <LogOut className="size-5" />
           <span className="flex-1 text-[14px] font-semibold">Выйти</span>
         </button>

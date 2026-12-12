@@ -175,8 +175,11 @@ export type CityEvent = {
   price: string
   hue: Hue
   when: 'today' | 'weekend' | 'week'
-  going: number
+  going?: number
   about: string
+  image?: string
+  link?: string
+  address?: string
 }
 
 export const events: CityEvent[] = [
