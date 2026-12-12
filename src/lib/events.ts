@@ -22,7 +22,9 @@ const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'и�
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
-export function toCityEvent(r: EventRow): CityEvent {
+type WebEvent = { id: string; title: string; category: string; starts_at: string; place: string; address?: string; price?: string; image?: string; link: string; source: 'novostipmr' | 'biletpmr' }
+
+export function toCityEvent(r: EventRow, source: CityEvent['source'] = 'pulse'): CityEvent {
   const d = new Date(r.starts_at)
   const now = new Date()
   const diffDays = Math.round((startOfDay(d) - startOfDay(now)) / 86400000)
@@ -37,13 +39,15 @@ export function toCityEvent(r: EventRow): CityEvent {
     day: days[dow],
     time: d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
     place: r.place,
-    price: r.price || 'Вход свободный',
+    price: r.price || (source === 'novostipmr' ? 'Подробности в анонсе' : 'Цена не указана'),
     hue: huesList[[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % huesList.length],
     when,
     about: r.about ?? '',
     image: r.image_url ?? undefined,
     link: r.link ?? undefined,
     address: r.address ?? undefined,
+    source,
+    startsAt: r.starts_at,
   }
 }
 
@@ -55,6 +59,20 @@ export function useEvents() {
   const [rows, setRows] = useState<EventRow[] | null>(null)
   const [loading, setLoading] = useState(!!supabase)
   const [nonce, setNonce] = useState(0)
+
+  const [web, setWeb] = useState<WebEvent[] | null>(null)
+
+  // Events of Pridnestrovie collected from public sites by the /api/events function (Vercel)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/events')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && setWeb(Array.isArray(j?.events) ? j.events : []))
+      .catch(() => alive && setWeb([]))
+    return () => {
+      alive = false
+    }
+  }, [nonce])
 
   useEffect(() => {
     if (!supabase) return
@@ -78,6 +96,13 @@ export function useEvents() {
   }, [nonce])
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
-  const real = rows && rows.length ? rows.map(toCityEvent) : null
-  return { events: real ?? demoEvents, demo: !real, loading, reload }
+  const fromWeb = (web ?? []).map((w) =>
+    toCityEvent(
+      { id: w.id, title: w.title, category: w.category, starts_at: w.starts_at, place: w.place, address: w.address ?? null, price: w.price ?? null, about: null, image_url: w.image ?? null, link: w.link, published: true },
+      w.source,
+    ),
+  )
+  const merged = [...(rows ?? []).map((r) => toCityEvent(r)), ...fromWeb].sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''))
+  const real = merged.length ? merged : null
+  return { events: real ?? demoEvents, demo: !real, loading: loading || web === null, reload }
 }

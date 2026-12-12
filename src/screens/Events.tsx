@@ -28,7 +28,7 @@ export function Events() {
   const shown = events.filter((e) => when === 'all' || e.when === when)
   return (
     <div className="pb-16">
-      <ScreenHeader title="Афиша" sub={demo ? 'Примеры событий: добавьте настоящие в админке' : 'Что происходит в Тирасполе'} />
+      <ScreenHeader title="Афиша" sub={demo ? 'Примеры событий: живая афиша загружается на опубликованной версии' : 'Что происходит в Приднестровье'} />
       <div className="px-5">
         <Chips id="events" items={whenChips} value={when} onChange={setWhen} />
         {loading ? (
@@ -93,13 +93,19 @@ function EventSheet({ event: e, onClose, demo }: { event: CityEvent | null; onCl
               </AnimatedButton>
               {e.link ? (
                 <a href={e.link} target="_blank" rel="noreferrer" className="flex h-14 flex-1 items-center justify-center gap-2 rounded-[20px] bg-lime text-[15px] font-bold text-ink">
-                  <ExternalLink className="size-5" /> Билеты и подробности
+                  <ExternalLink className="size-5" /> {e.source === 'biletpmr' ? 'Билеты на biletpmr.com' : e.source === 'novostipmr' ? 'Подробнее' : 'Билеты и подробности'}
                 </a>
               ) : (
                 <span className="flex h-14 flex-1 items-center justify-center rounded-[20px] bg-white/[0.05] px-3 text-center text-[13px] font-semibold text-white/60">{e.price}</span>
               )}
             </div>
           )}
+          {e.source === 'novostipmr' && (
+            <p className="mt-3 text-[12px] text-white/40">
+              Источник: <a href={e.link} target="_blank" rel="noreferrer" className="underline">«Новости Приднестровья»</a>
+            </p>
+          )}
+          {e.source === 'biletpmr' && <p className="mt-3 text-[12px] text-white/40">Билеты продаёт biletpmr.com, PULSE только показывает событие.</p>}
           {demo && <AnimatedButton
             full
             className="mt-5"

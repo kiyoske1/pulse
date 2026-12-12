@@ -180,6 +180,8 @@ export type CityEvent = {
   image?: string
   link?: string
   address?: string
+  source?: 'novostipmr' | 'biletpmr' | 'pulse'
+  startsAt?: string
 }
 
 export const events: CityEvent[] = [
